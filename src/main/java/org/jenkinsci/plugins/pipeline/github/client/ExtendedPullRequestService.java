@@ -2,8 +2,6 @@ package org.jenkinsci.plugins.pipeline.github.client;
 
 import com.google.gson.reflect.TypeToken;
 import org.eclipse.egit.github.core.IRepositoryIdProvider;
-import org.eclipse.egit.github.core.Team;
-import org.eclipse.egit.github.core.User;
 import org.eclipse.egit.github.core.client.GitHubRequest;
 import org.eclipse.egit.github.core.client.PageIterator;
 import org.eclipse.egit.github.core.client.PagedRequest;
@@ -12,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -189,7 +188,12 @@ public class ExtendedPullRequestService extends PullRequestService {
         return (ExtendedCommitComment)this.client.post(uri.toString(), comment, ExtendedCommitComment.class);
     }
 
-    public PageIterator<User> pageRequestedReviewers(final IRepositoryIdProvider repository, final int id) {
+    /**
+     * @return the requested reviewers for a pull request. GitHub returns an object
+     *         {@code {"users":[...],"teams":[...]}} for this endpoint, not a bare array,
+     *         so it cannot be read through a {@link PageIterator}.
+     */
+    public RequestedReviewers getRequestedReviewers(final IRepositoryIdProvider repository, final int id) {
         String repoId = this.getId(repository);
         StringBuilder uri = new StringBuilder("/repos");
         uri.append('/').append(repoId);
@@ -197,24 +201,20 @@ public class ExtendedPullRequestService extends PullRequestService {
         uri.append('/').append(id);
         uri.append("/requested_reviewers");
 
-        PagedRequest<User> request = this.createPagedRequest(1, 100);
+        GitHubRequest request = this.createRequest();
         request.setUri(uri);
-        request.setType((new TypeToken<List<User>>(){}).getType());
-        return this.createPageIterator(request);
-    }
-
-    public PageIterator<Team> pageRequestedTeamReviewers(final IRepositoryIdProvider repository, final int id) {
-        String repoId = this.getId(repository);
-        StringBuilder uri = new StringBuilder("/repos");
-        uri.append('/').append(repoId);
-        uri.append("/pulls");
-        uri.append('/').append(id);
-        uri.append("/requested_reviewers");
-
-        PagedRequest<Team> request = this.createPagedRequest(1, 100);
-        request.setUri(uri);
-        request.setType((new TypeToken<List<Team>>(){}).getType());
-        return this.createPageIterator(request);
+        request.setType(RequestedReviewers.class);
+        RequestedReviewers requestedReviewers = (RequestedReviewers) getClient().getUnchecked(request).getBody();
+        if (requestedReviewers == null) {
+            requestedReviewers = new RequestedReviewers();
+        }
+        if (requestedReviewers.getUsers() == null) {
+            requestedReviewers.setUsers(Collections.emptyList());
+        }
+        if (requestedReviewers.getTeams() == null) {
+            requestedReviewers.setTeams(Collections.emptyList());
+        }
+        return requestedReviewers;
     }
 
     public PageIterator<Review> pageReviews(final IRepositoryIdProvider repository, final int id) {
