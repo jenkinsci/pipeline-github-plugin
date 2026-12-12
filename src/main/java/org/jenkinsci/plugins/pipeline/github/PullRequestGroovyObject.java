@@ -301,24 +301,20 @@ public class PullRequestGroovyObject extends GroovyObjectSupport implements Seri
 
     @Whitelisted
     public Iterable<String> getRequestedReviewers() {
-        Stream<String> stream = StreamSupport
-                .stream(getPullRequestService().pageRequestedReviewers(base, pullRequest.getNumber())
-                        .spliterator(), false)
-                .flatMap(Collection::stream)
-                .map(User::getLogin);
-
-        return stream::iterator;
+        return getPullRequestService().getRequestedReviewers(base, pullRequest.getNumber())
+                .getUsers()
+                .stream()
+                .map(User::getLogin)
+                .collect(toList());
     }
 
     @Whitelisted
     public Iterable<String> getRequestedTeamReviewers() {
-        Stream<String> stream = StreamSupport
-                .stream(getPullRequestService().pageRequestedTeamReviewers(base, pullRequest.getNumber())
-                        .spliterator(), false)
-                .flatMap(Collection::stream)
-                .map(Team::getName);
-
-        return stream::iterator;
+        return getPullRequestService().getRequestedReviewers(base, pullRequest.getNumber())
+                .getTeams()
+                .stream()
+                .map(Team::getName)
+                .collect(toList());
     }
 
     @Whitelisted

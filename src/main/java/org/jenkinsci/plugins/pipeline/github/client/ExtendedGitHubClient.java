@@ -82,6 +82,25 @@ public class ExtendedGitHubClient extends GitHubClient {
         }
     }
 
+    /**
+     * The superclass implementation only treats 204 as success. Some endpoints (for
+     * example removing requested reviewers) answer 200 with a body, so treat any
+     * 2xx response as success here.
+     */
+    @Override
+    public void delete(final String uri, final Object params) throws IOException {
+        HttpURLConnection request = this.createDelete(uri);
+        if (params != null) {
+            this.sendParams(request, params);
+        }
+        int code = request.getResponseCode();
+        this.updateRateLimits(request);
+        if (this.isOk(code) || this.isEmpty(code)) {
+            return;
+        }
+        throw this.createException(this.getStream(request), code, request.getResponseMessage());
+    }
+
     public <V> V delete(final String uri, final Type type, final String accept) throws IOException {
         HttpURLConnection request = this.createDelete(uri);
         if (accept != null) {
